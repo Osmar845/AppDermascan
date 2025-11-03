@@ -12,6 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . '/controller/AuthController.php';
 require_once __DIR__ . '/controller/ProductController.php';
 require_once __DIR__ . '/controller/AnalysisController.php';
+require_once __DIR__ . '/controller/CategoryController.php';
+require_once __DIR__ . '/controller/CreditController.php';
+require_once __DIR__ . '/controller/UserController.php';
 require_once __DIR__ . '/utils/Response.php';
 
 // Obtener la ruta solicitada
