@@ -1,0 +1,34 @@
+# Variables de entorno (NUNCA subir)
+.env
+
+# Dependencias de Composer
+/vendor/
+
+# Archivos de prueba
+test-email.php
+debug.php
+test*.php
+
+# Logs
+*.log
+error_log
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDEs
+.vscode/
+.idea/
+*.sublime-*
+
+# Backups
+*.bak
+*.tmp
+*.swp
+
+# Archivos de base de datos
+*.sql
+*.sqlite
+*.db
