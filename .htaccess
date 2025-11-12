@@ -1,33 +1,50 @@
-# .htaccess para la API
-
-# Habilitar RewriteEngine
+# Activar mod_rewrite
 RewriteEngine On
 
-# Redirigir todas las peticiones a index.php
+# ✅ Permitir que Apache reenvíe el encabezado Authorization a PHP
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+RewriteBase /
+
+# ✅ Permitir OPTIONS
+RewriteCond %{REQUEST_METHOD} OPTIONS
+RewriteRule ^(.*)$ $1 [R=200,L]
+
+# Redirigir todas las peticiones al index.php (router principal)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ index.php [QSA,L]
 
-# Seguridad: Deshabilitar listado de directorios
+# Permitir CORS (para acceso desde la app móvil)
+<IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "*"
+    Header set Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
+    Header set Access-Control-Allow-Headers "Content-Type, Authorization"
+</IfModule>
+
+# Seguridad: desactivar listado de directorios
 Options -Indexes
 
-# Prevenir acceso a archivos sensibles
+# Bloquear acceso a archivos sensibles
 <FilesMatch "(\.env|\.env\.example|\.git|\.htaccess|composer\.json|composer\.lock)$">
     Order allow,deny
     Deny from all
 </FilesMatch>
 
-# Bloquear acceso directo a la carpeta vendor
-<IfModule mod_rewrite.c>
-    RewriteRule ^vendor/.*$ - [F,L]
-</IfModule>
-
-# Headers de seguridad
+# Headers de seguridad adicionales
 Header set X-Content-Type-Options "nosniff"
 Header set X-Frame-Options "SAMEORIGIN"
 Header set X-XSS-Protection "1; mode=block"
 
-# Configurar CORS
-Header set Access-Control-Allow-Origin "*"
-Header set Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
-Header set Access-Control-Allow-Headers "Content-Type, Authorization"
+# PHP handler (de acuerdo a tu hosting)
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php80 .php .php8 .phtml
+</IfModule>
+
+# php -- BEGIN cPanel-generated handler, do not edit
+# Set the “ea-php80” package as the default “PHP” programming language.
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php80 .php .php8 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit

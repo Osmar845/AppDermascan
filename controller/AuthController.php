@@ -23,11 +23,13 @@ class AuthController {
         
         if (empty($data->nombre) || empty($data->email) || empty($data->password)) {
             Response::error('Todos los campos son requeridos');
+            return;
         }
         
         // Validar formato de email
         if (!filter_var($data->email, FILTER_VALIDATE_EMAIL)) {
             Response::error('Email inválido');
+            return;
         }
         
         // Verificar si el email ya existe
@@ -38,6 +40,7 @@ class AuthController {
         
         if ($stmt->rowCount() > 0) {
             Response::error('El email ya está registrado');
+            return;
         }
         
         // Hash de la contraseña
@@ -82,8 +85,10 @@ class AuthController {
                 ],
                 201
             );
+            return;
         } else {
             Response::serverError('Error al registrar usuario');
+            return;
         }
     }
     

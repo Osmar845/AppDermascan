@@ -17,17 +17,50 @@ class ProductController {
      */
     public function listar() {
         $userId = Auth::getUserId();
-        
+
         try {
             $query = "SELECT * FROM productos WHERE id_usuario = :user_id AND activo = TRUE ORDER BY fecha_alta DESC";
             $stmt = $this->conn->prepare($query);
             $stmt->bindParam(':user_id', $userId);
             $stmt->execute();
-            
-            $productos = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            
+
+            $productos = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $productos[] = [
+                    'idProducto' => (int)$row['id_producto'],
+                    'UserId' => (int)$row['id_usuario'],
+                    'CategoriaId' => (int)$row['id_categoria'],
+                    'Nombre' => $row['nombre'],
+                    'Marca' => $row['marca'],
+                    'Descripcion' => $row['descripcion'],
+                    'Presentacion' => $row['presentacion'],
+                    'Tamano' => $row['tamano'],
+                    'UsoPrincipal' => $row['uso_principal'],
+                    'TipoPiel' => $row['tipo_piel'],
+                    'Ingredientes' => $row['ingredientes'],
+                    // ✅ Convertimos correctamente los booleanos:
+                    'SinFragancia' => (bool)$row['sin_fragancia'],
+                    'LibreParabenos' => (bool)$row['libre_parabenos'],
+                    'LibreSiliconas' => (bool)$row['libre_siliconas'],
+                    'LibreAlcohol' => (bool)$row['libre_alcohol'],
+                    'ModoUso' => $row['modo_uso'],
+                    'FrecuenciaUso' => $row['frecuencia_uso'],
+                    'CantidadSugerida' => $row['cantidad_sugerida'],
+                    'Subcategoria' => $row['subcategoria'],
+                    'Etiquetas' => $row['etiquetas'],
+                    'FechaAlta' => date('c', strtotime($row['fecha_alta'])),
+                    'Activo' => (bool)$row['activo'],
+                    'ImagenUrl' => $row['imagen_url'],
+                    'CodigoBarras' => $row['codigo_barras'],
+                    'Precio' => isset($row['precio']) ? (float)$row['precio'] : 0,
+                    'PaisOrigen' => $row['pais_origen'],
+                    'FechaCaducidad' => $row['fecha_caducidad'] ? date('c', strtotime($row['fecha_caducidad'])) : null,
+                    'Compatibilidad' => $row['compatibilidad'],
+                    'Contraindicaciones' => $row['contraindicaciones']
+                ];
+            }
+
             Response::success('Productos obtenidos', $productos);
-            
         } catch (Exception $e) {
             error_log("Error listando productos: " . $e->getMessage());
             Response::serverError('Error obteniendo productos');
@@ -64,50 +97,182 @@ class ProductController {
      * Crear nuevo producto
      */
     public function crear() {
-        $userId = Auth::getUserId();
-        $data = json_decode(file_get_contents("php://input"));
-        
-        // Validar datos requeridos
-        if (empty($data->nombre)) {
-            Response::error('El nombre del producto es requerido');
-        }
-        
         try {
-            $query = "INSERT INTO productos 
-                      (id_usuario, id_categoria, nombre, marca, descripcion, tipo_piel, uso_principal, 
-                       presentacion, tamano, ingredientes, modo_uso, frecuencia_uso)
-                      VALUES 
-                      (:user_id, :categoria_id, :nombre, :marca, :descripcion, :tipo_piel, :uso_principal,
-                       :presentacion, :tamano, :ingredientes, :modo_uso, :frecuencia_uso)";
+            error_log("===========================================");
+            error_log("📦 PRODUCTOS: Creando nuevo producto");
+            
+            $userId = Auth::getUserId();
+            error_log("👤 Usuario ID: $userId");
+            
+            $data = json_decode(file_get_contents("php://input"));
+            
+            if (!$data) {
+                error_log("❌ JSON inválido");
+                Response::error('Datos inválidos', null, 400);
+                return;
+            }
+            
+            error_log("📥 Datos recibidos: " . json_encode($data));
+            
+            // Validar campos requeridos
+            if (empty($data->nombre)) {
+                error_log("❌ Nombre es requerido");
+                Response::error('Nombre es requerido', null, 400);
+                return;
+            }
+            
+            // Preparar query con TODOS los campos
+            $query = "INSERT INTO productos (
+                id_usuario, id_categoria, nombre, marca, descripcion, 
+                presentacion, tamano, uso_principal, tipo_piel, ingredientes,
+                sin_fragancia, libre_parabenos, libre_siliconas, libre_alcohol,
+                modo_uso, frecuencia_uso, cantidad_sugerida,
+                subcategoria, etiquetas, activo, imagen_url, codigo_barras,
+                precio, pais_origen, fecha_alta, fecha_caducidad,
+                compatibilidad, contraindicaciones
+            ) VALUES (
+                :id_usuario, :id_categoria, :nombre, :marca, :descripcion,
+                :presentacion, :tamano, :uso_principal, :tipo_piel, :ingredientes,
+                :sin_fragancia, :libre_parabenos, :libre_siliconas, :libre_alcohol,
+                :modo_uso, :frecuencia_uso, :cantidad_sugerida,
+                :subcategoria, :etiquetas, :activo, :imagen_url, :codigo_barras,
+                :precio, :pais_origen, :fecha_alta, :fecha_caducidad,
+                :compatibilidad, :contraindicaciones
+            )";
             
             $stmt = $this->conn->prepare($query);
             
-            $stmt->bindParam(':user_id', $userId);
-            $stmt->bindParam(':categoria_id', $data->id_categoria);
-            $stmt->bindParam(':nombre', $data->nombre);
-            $stmt->bindParam(':marca', $data->marca);
-            $stmt->bindParam(':descripcion', $data->descripcion);
-            $stmt->bindParam(':tipo_piel', $data->tipo_piel);
-            $stmt->bindParam(':uso_principal', $data->uso_principal);
-            $stmt->bindParam(':presentacion', $data->presentacion);
-            $stmt->bindParam(':tamano', $data->tamano);
-            $stmt->bindParam(':ingredientes', $data->ingredientes);
-            $stmt->bindParam(':modo_uso', $data->modo_uso);
-            $stmt->bindParam(':frecuencia_uso', $data->frecuencia_uso);
+            // Bind de todos los parámetros con valores por defecto si son null
+            $stmt->bindParam(':id_usuario', $userId);
+            
+            $idCategoria = $data->id_categoria ?? null;
+            $stmt->bindParam(':id_categoria', $idCategoria);
+            
+            $nombre = $data->nombre;
+            $stmt->bindParam(':nombre', $nombre);
+            
+            $marca = $data->marca ?? '';
+            $stmt->bindParam(':marca', $marca);
+            
+            $descripcion = $data->descripcion ?? '';
+            $stmt->bindParam(':descripcion', $descripcion);
+            
+            $presentacion = $data->presentacion ?? '';
+            $stmt->bindParam(':presentacion', $presentacion);
+            
+            $tamano = $data->tamano ?? '';
+            $stmt->bindParam(':tamano', $tamano);
+            
+            $usoPrincipal = $data->uso_principal ?? '';
+            $stmt->bindParam(':uso_principal', $usoPrincipal);
+            
+            $tipoPiel = $data->tipo_piel ?? '';
+            $stmt->bindParam(':tipo_piel', $tipoPiel);
+            
+            $ingredientes = $data->ingredientes ?? '';
+            $stmt->bindParam(':ingredientes', $ingredientes);
+            
+            // ✅ IMPORTANTE: Convertir booleanos correctamente (TRUE/FALSE a 1/0)
+            $sinFragancia = isset($data->sin_fragancia) && $data->sin_fragancia === true ? 1 : 0;
+            $stmt->bindParam(':sin_fragancia', $sinFragancia, PDO::PARAM_INT);
+            
+            $libreParabenos = isset($data->libre_parabenos) && $data->libre_parabenos === true ? 1 : 0;
+            $stmt->bindParam(':libre_parabenos', $libreParabenos, PDO::PARAM_INT);
+            
+            $libreSiliconas = isset($data->libre_siliconas) && $data->libre_siliconas === true ? 1 : 0;
+            $stmt->bindParam(':libre_siliconas', $libreSiliconas, PDO::PARAM_INT);
+            
+            $libreAlcohol = isset($data->libre_alcohol) && $data->libre_alcohol === true ? 1 : 0;
+            $stmt->bindParam(':libre_alcohol', $libreAlcohol, PDO::PARAM_INT);
+            
+            error_log("📋 Valores booleanos:");
+            error_log("   - sin_fragancia: " . ($data->sin_fragancia ?? 'null') . " -> $sinFragancia");
+            error_log("   - libre_parabenos: " . ($data->libre_parabenos ?? 'null') . " -> $libreParabenos");
+            error_log("   - libre_siliconas: " . ($data->libre_siliconas ?? 'null') . " -> $libreSiliconas");
+            error_log("   - libre_alcohol: " . ($data->libre_alcohol ?? 'null') . " -> $libreAlcohol");
+            
+            $modoUso = $data->modo_uso ?? '';
+            $stmt->bindParam(':modo_uso', $modoUso);
+            
+            $frecuenciaUso = $data->frecuencia_uso ?? '';
+            $stmt->bindParam(':frecuencia_uso', $frecuenciaUso);
+            
+            $cantidadSugerida = $data->cantidad_sugerida ?? '';
+            $stmt->bindParam(':cantidad_sugerida', $cantidadSugerida);
+            
+            $subcategoria = $data->subcategoria ?? '';
+            $stmt->bindParam(':subcategoria', $subcategoria);
+            
+            $etiquetas = $data->etiquetas ?? '';
+            $stmt->bindParam(':etiquetas', $etiquetas);
+            
+            $activo = isset($data->activo) && $data->activo === true ? 1 : 0;
+            $stmt->bindParam(':activo', $activo, PDO::PARAM_INT);
+            
+            $imagenUrl = $data->imagen_url ?? '';
+            $stmt->bindParam(':imagen_url', $imagenUrl);
+            
+            $codigoBarras = $data->codigo_barras ?? '';
+            $stmt->bindParam(':codigo_barras', $codigoBarras);
+            
+            $precio = isset($data->precio) ? (float)$data->precio : 0.00;
+            $stmt->bindParam(':precio', $precio);
+            
+            $paisOrigen = $data->pais_origen ?? '';
+            $stmt->bindParam(':pais_origen', $paisOrigen);
+            
+            // Fechas - convertir del formato C# a MySQL
+            $fechaAlta = isset($data->fecha_alta) 
+                ? date('Y-m-d H:i:s', strtotime($data->fecha_alta)) 
+                : date('Y-m-d H:i:s');
+            $stmt->bindParam(':fecha_alta', $fechaAlta);
+            
+            $fechaCaducidad = isset($data->fecha_caducidad) 
+                ? date('Y-m-d', strtotime($data->fecha_caducidad))
+                : null;
+            $stmt->bindParam(':fecha_caducidad', $fechaCaducidad);
+            
+            $compatibilidad = $data->compatibilidad ?? '';
+            $stmt->bindParam(':compatibilidad', $compatibilidad);
+            
+            $contraindicaciones = $data->contraindicaciones ?? '';
+            $stmt->bindParam(':contraindicaciones', $contraindicaciones);
+            
+            error_log("📋 Valores a insertar:");
+            error_log("   - nombre: $nombre");
+            error_log("   - marca: $marca");
+            error_log("   - descripcion: $descripcion");
+            error_log("   - cantidad_sugerida: $cantidadSugerida");
+            error_log("   - subcategoria: $subcategoria");
+            error_log("   - etiquetas: $etiquetas");
+            error_log("   - precio: $precio");
+            error_log("   - pais_origen: $paisOrigen");
+            error_log("   - codigo_barras: $codigoBarras");
+            error_log("   - compatibilidad: $compatibilidad");
+            error_log("   - contraindicaciones: $contraindicaciones");
             
             if ($stmt->execute()) {
                 $productoId = $this->conn->lastInsertId();
+                error_log("✅ Producto creado con ID: $productoId");
                 
-                Response::success('Producto creado exitosamente', [
-                    'id_producto' => $productoId,
-                    'nombre' => $data->nombre
-                ], 201);
+                $response = [
+                    'id_producto' => (int)$productoId,
+                    'nombre' => $nombre,
+                    'marca' => $marca
+                ];
+                
+                error_log("===========================================");
+                Response::success('Producto creado exitosamente', $response, 201);
             } else {
+                error_log("❌ Error ejecutando INSERT: " . implode(", ", $stmt->errorInfo()));
+                error_log("===========================================");
                 Response::serverError('Error creando producto');
             }
             
         } catch (Exception $e) {
-            error_log("Error creando producto: " . $e->getMessage());
+            error_log("❌ Excepción en crear(): " . $e->getMessage());
+            error_log("❌ Stack trace: " . $e->getTraceAsString());
+            error_log("===========================================");
             Response::serverError('Error creando producto');
         }
     }
@@ -117,7 +282,32 @@ class ProductController {
      */
     public function actualizar($productId) {
         $userId = Auth::getUserId();
-        $data = json_decode(file_get_contents("php://input"));
+        $rawData = file_get_contents("php://input");
+        $data = json_decode($rawData);
+        
+        error_log("🧩 PUT producto: ID=$productId, UsuarioToken=$userId");
+        error_log("📦 Datos recibidos (raw): " . substr($rawData, 0, 500));
+        
+        if (!$data) {
+            error_log("❌ Error: No se pudo decodificar el JSON");
+            Response::error('Datos inválidos', null, 400);
+            return;
+        }
+        
+        // ✅ FUNCIÓN AUXILIAR PARA CONVERTIR FECHAS
+        $convertirFecha = function($fechaStr) {
+            if (empty($fechaStr)) return null;
+            
+            try {
+                // Intentar parsear la fecha ISO 8601
+                $fecha = new DateTime($fechaStr);
+                // Convertir a formato MySQL (YYYY-MM-DD)
+                return $fecha->format('Y-m-d');
+            } catch (Exception $e) {
+                error_log("⚠️ Error parseando fecha '$fechaStr': " . $e->getMessage());
+                return null;
+            }
+        };
         
         try {
             // Verificar que el producto pertenece al usuario
@@ -128,48 +318,140 @@ class ProductController {
             $checkStmt->execute();
             
             if ($checkStmt->rowCount() === 0) {
+                error_log("❌ Producto no encontrado o sin permiso");
                 Response::error('No tienes permiso para modificar este producto', null, 403);
+                return;
             }
             
-            // Actualizar
+            error_log("✅ Verificación de propiedad OK");
+            
+            // ✅ MAPEAR DE PascalCase A snake_case
+            $nombre = $data->Nombre ?? $data->nombre ?? null;
+            $marca = $data->Marca ?? $data->marca ?? null;
+            $descripcion = $data->Descripcion ?? $data->descripcion ?? null;
+            $tipo_piel = $data->TipoPiel ?? $data->tipo_piel ?? null;
+            $uso_principal = $data->UsoPrincipal ?? $data->uso_principal ?? null;
+            $presentacion = $data->Presentacion ?? $data->presentacion ?? null;
+            $tamano = $data->Tamano ?? $data->tamano ?? null;
+            $ingredientes = $data->Ingredientes ?? $data->ingredientes ?? null;
+            $modo_uso = $data->ModoUso ?? $data->modo_uso ?? null;
+            $frecuencia_uso = $data->FrecuenciaUso ?? $data->frecuencia_uso ?? null;
+            $cantidad_sugerida = $data->CantidadSugerida ?? $data->cantidad_sugerida ?? null;
+            $categoria_id = $data->CategoriaId ?? $data->id_categoria ?? null;
+            $subcategoria = $data->Subcategoria ?? $data->subcategoria ?? null;
+            $etiquetas = $data->Etiquetas ?? $data->etiquetas ?? null;
+            $precio = $data->Precio ?? $data->precio ?? 0;
+            $pais_origen = $data->PaisOrigen ?? $data->pais_origen ?? null;
+            $codigo_barras = $data->CodigoBarras ?? $data->codigo_barras ?? null;
+            $compatibilidad = $data->Compatibilidad ?? $data->compatibilidad ?? null;
+            $contraindicaciones = $data->Contraindicaciones ?? $data->contraindicaciones ?? null;
+            
+            // ✅ CONVERTIR FECHAS AL FORMATO CORRECTO
+            $fecha_caducidad_raw = $data->FechaCaducidad ?? $data->fecha_caducidad ?? null;
+            $fecha_caducidad = $convertirFecha($fecha_caducidad_raw);
+            
+            error_log("📅 Fecha caducidad raw: " . ($fecha_caducidad_raw ?? 'NULL'));
+            error_log("📅 Fecha caducidad convertida: " . ($fecha_caducidad ?? 'NULL'));
+            
+            // Booleanos
+            $sin_fragancia = isset($data->SinFragancia) ? (bool)$data->SinFragancia : 
+                            (isset($data->sin_fragancia) ? (bool)$data->sin_fragancia : false);
+            $libre_parabenos = isset($data->LibreParabenos) ? (bool)$data->LibreParabenos : 
+                            (isset($data->libre_parabenos) ? (bool)$data->libre_parabenos : false);
+            $libre_siliconas = isset($data->LibreSiliconas) ? (bool)$data->LibreSiliconas : 
+                            (isset($data->libre_siliconas) ? (bool)$data->libre_siliconas : false);
+            $libre_alcohol = isset($data->LibreAlcohol) ? (bool)$data->LibreAlcohol : 
+                            (isset($data->libre_alcohol) ? (bool)$data->libre_alcohol : false);
+            $activo = isset($data->Activo) ? (bool)$data->Activo : 
+                    (isset($data->activo) ? (bool)$data->activo : true);
+            
+            error_log("📝 Datos mapeados:");
+            error_log("   - Nombre: $nombre");
+            error_log("   - Marca: $marca");
+            error_log("   - Descripcion: $descripcion");
+            
+            // Validaciones básicas
+            if (empty($nombre)) {
+                error_log("❌ Error: Nombre vacío");
+                Response::error('El nombre del producto es obligatorio', null, 400);
+                return;
+            }
+            
+            // ✅ QUERY COMPLETA CON TODOS LOS CAMPOS
             $query = "UPDATE productos SET 
-                      nombre = :nombre,
-                      marca = :marca,
-                      descripcion = :descripcion,
-                      tipo_piel = :tipo_piel,
-                      uso_principal = :uso_principal,
-                      presentacion = :presentacion,
-                      tamano = :tamano,
-                      ingredientes = :ingredientes,
-                      modo_uso = :modo_uso,
-                      frecuencia_uso = :frecuencia_uso,
-                      id_categoria = :categoria_id
-                      WHERE id_producto = :id AND id_usuario = :user_id";
+                    nombre = :nombre,
+                    marca = :marca,
+                    descripcion = :descripcion,
+                    tipo_piel = :tipo_piel,
+                    uso_principal = :uso_principal,
+                    presentacion = :presentacion,
+                    tamano = :tamano,
+                    ingredientes = :ingredientes,
+                    modo_uso = :modo_uso,
+                    frecuencia_uso = :frecuencia_uso,
+                    cantidad_sugerida = :cantidad_sugerida,
+                    id_categoria = :categoria_id,
+                    subcategoria = :subcategoria,
+                    etiquetas = :etiquetas,
+                    precio = :precio,
+                    pais_origen = :pais_origen,
+                    codigo_barras = :codigo_barras,
+                    compatibilidad = :compatibilidad,
+                    contraindicaciones = :contraindicaciones,
+                    fecha_caducidad = :fecha_caducidad,
+                    sin_fragancia = :sin_fragancia,
+                    libre_parabenos = :libre_parabenos,
+                    libre_siliconas = :libre_siliconas,
+                    libre_alcohol = :libre_alcohol,
+                    activo = :activo
+                    WHERE id_producto = :id AND id_usuario = :user_id";
             
             $stmt = $this->conn->prepare($query);
             
-            $stmt->bindParam(':nombre', $data->nombre);
-            $stmt->bindParam(':marca', $data->marca);
-            $stmt->bindParam(':descripcion', $data->descripcion);
-            $stmt->bindParam(':tipo_piel', $data->tipo_piel);
-            $stmt->bindParam(':uso_principal', $data->uso_principal);
-            $stmt->bindParam(':presentacion', $data->presentacion);
-            $stmt->bindParam(':tamano', $data->tamano);
-            $stmt->bindParam(':ingredientes', $data->ingredientes);
-            $stmt->bindParam(':modo_uso', $data->modo_uso);
-            $stmt->bindParam(':frecuencia_uso', $data->frecuencia_uso);
-            $stmt->bindParam(':categoria_id', $data->id_categoria);
+            // Bind de todos los parámetros
+            $stmt->bindParam(':nombre', $nombre);
+            $stmt->bindParam(':marca', $marca);
+            $stmt->bindParam(':descripcion', $descripcion);
+            $stmt->bindParam(':tipo_piel', $tipo_piel);
+            $stmt->bindParam(':uso_principal', $uso_principal);
+            $stmt->bindParam(':presentacion', $presentacion);
+            $stmt->bindParam(':tamano', $tamano);
+            $stmt->bindParam(':ingredientes', $ingredientes);
+            $stmt->bindParam(':modo_uso', $modo_uso);
+            $stmt->bindParam(':frecuencia_uso', $frecuencia_uso);
+            $stmt->bindParam(':cantidad_sugerida', $cantidad_sugerida);
+            $stmt->bindParam(':categoria_id', $categoria_id);
+            $stmt->bindParam(':subcategoria', $subcategoria);
+            $stmt->bindParam(':etiquetas', $etiquetas);
+            $stmt->bindParam(':precio', $precio);
+            $stmt->bindParam(':pais_origen', $pais_origen);
+            $stmt->bindParam(':codigo_barras', $codigo_barras);
+            $stmt->bindParam(':compatibilidad', $compatibilidad);
+            $stmt->bindParam(':contraindicaciones', $contraindicaciones);
+            $stmt->bindParam(':fecha_caducidad', $fecha_caducidad);
+            $stmt->bindParam(':sin_fragancia', $sin_fragancia, PDO::PARAM_BOOL);
+            $stmt->bindParam(':libre_parabenos', $libre_parabenos, PDO::PARAM_BOOL);
+            $stmt->bindParam(':libre_siliconas', $libre_siliconas, PDO::PARAM_BOOL);
+            $stmt->bindParam(':libre_alcohol', $libre_alcohol, PDO::PARAM_BOOL);
+            $stmt->bindParam(':activo', $activo, PDO::PARAM_BOOL);
             $stmt->bindParam(':id', $productId);
             $stmt->bindParam(':user_id', $userId);
             
             if ($stmt->execute()) {
-                Response::success('Producto actualizado exitosamente');
+                error_log("✅ Producto actualizado correctamente en BD");
+                Response::success('Producto actualizado exitosamente', [
+                    'id_producto' => (int)$productId
+                ]);
             } else {
-                Response::serverError('Error actualizando producto');
+                $errorInfo = $stmt->errorInfo();
+                error_log("❌ Error SQL: " . json_encode($errorInfo));
+                Response::serverError('Error ejecutando la actualización');
             }
             
         } catch (Exception $e) {
-            Response::serverError('Error actualizando producto');
+            error_log("❌ Excepción en actualizar: " . $e->getMessage());
+            error_log("❌ Trace: " . $e->getTraceAsString());
+            Response::serverError('Error actualizando producto: ' . $e->getMessage());
         }
     }
     

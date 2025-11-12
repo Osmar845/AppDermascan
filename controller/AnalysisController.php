@@ -15,63 +15,196 @@ class AnalysisController {
     /**
      * Guardar nuevo análisis
      */
-    public function guardar() {
-        $userId = Auth::getUserId();
-        $data = json_decode(file_get_contents("php://input"));
+    // public function guardar() {
+    //     $userId = Auth::getUserId();
+    //     $data = json_decode(file_get_contents("php://input"));
         
-        // Validar datos mínimos
-        if (empty($data->tipo_piel)) {
-            Response::error('Tipo de piel es requerido');
-        }
+    //     // Validar datos mínimos
+    //     if (empty($data->tipo_piel)) {
+    //         Response::error('Tipo de piel es requerido');
+    //     }
+        
+    //     try {
+    //         // Verificar créditos disponibles
+    //         if (!$this->verificarCreditos($userId)) {
+    //             Response::error('No tienes créditos disponibles', null, 402);
+    //         }
+            
+    //         $this->conn->beginTransaction();
+            
+    //         // Guardar análisis
+    //         $query = "INSERT INTO historial_analisis 
+    //                   (id_usuario, tipo_piel, tono_piel, imperfecciones, manchas, acne, imagen_base64)
+    //                   VALUES 
+    //                   (:user_id, :tipo_piel, :tono_piel, :imperfecciones, :manchas, :acne, :imagen)";
+            
+    //         $stmt = $this->conn->prepare($query);
+    //         $stmt->bindParam(':user_id', $userId);
+    //         $stmt->bindParam(':tipo_piel', $data->tipo_piel);
+    //         $stmt->bindParam(':tono_piel', $data->tono_piel ?? 'No especificado');
+    //         $stmt->bindParam(':imperfecciones', $data->imperfecciones ?? 'No especificado');
+    //         $stmt->bindParam(':manchas', $data->manchas ?? 'No especificado');
+    //         $stmt->bindParam(':acne', $data->acne ?? 'No especificado');
+    //         $stmt->bindParam(':imagen', $data->imagen_base64);
+            
+    //         if (!$stmt->execute()) {
+    //             $this->conn->rollBack();
+    //             Response::serverError('Error guardando análisis');
+    //         }
+            
+    //         $analisisId = $this->conn->lastInsertId();
+            
+    //         // Guardar productos recomendados si existen
+    //         if (!empty($data->productos_recomendados)) {
+    //             $this->guardarProductosRecomendados($analisisId, $data->productos_recomendados);
+    //         }
+            
+    //         // Descontar crédito
+    //         $this->descontarCredito($userId);
+            
+    //         $this->conn->commit();
+            
+    //         Response::success('Análisis guardado exitosamente', [
+    //             'id_historial' => $analisisId,
+    //             'fecha_analisis' => date('Y-m-d H:i:s')
+    //         ], 201);
+            
+    //     } catch (Exception $e) {
+    //         $this->conn->rollBack();
+    //         error_log("Error guardando análisis: " . $e->getMessage());
+    //         Response::serverError('Error guardando análisis');
+    //     }
+    // }
+    public function guardar() {
+        error_log("===========================================");
+        error_log("🔄 INICIO DE guardar()");
+        error_log("===========================================");
         
         try {
-            // Verificar créditos disponibles
-            if (!$this->verificarCreditos($userId)) {
-                Response::error('No tienes créditos disponibles', null, 402);
+            // Obtener usuario autenticado
+            error_log("🔍 Obteniendo usuario con Auth::getUserId()...");
+            $userId = Auth::getUserId();
+            error_log("✅ Usuario ID obtenido: $userId");
+            
+            // Leer datos del body
+            $jsonInput = file_get_contents("php://input");
+            error_log("📦 Body recibido - Tamaño: " . strlen($jsonInput) . " bytes");
+            
+            $data = json_decode($jsonInput);
+            
+            if (!$data) {
+                error_log("❌ Error decodificando JSON: " . json_last_error_msg());
+                Response::error('Datos inválidos - JSON mal formado');
+                return;
             }
             
+            error_log("✅ JSON decodificado correctamente");
+            error_log("📊 Datos recibidos: TipoPiel=" . ($data->TipoPiel ?? 'NULL') . 
+                    ", TonoPiel=" . ($data->TonoPiel ?? 'NULL') .
+                    ", UsuarioId=" . ($data->UsuarioId ?? 'NULL'));
+            
+            // Validar datos mínimos
+            if (empty($data->TipoPiel)) {
+                error_log("❌ Falta campo TipoPiel");
+                Response::error('Tipo de piel es requerido');
+                return;
+            }
+            
+            // Verificar créditos disponibles
+            error_log("💰 Verificando créditos para usuario: $userId");
+            if (!$this->verificarCreditos($userId)) {
+                error_log("❌ Usuario sin créditos");
+                Response::error('No tienes créditos disponibles', null, 402);
+                return;
+            }
+            error_log("✅ Usuario tiene créditos disponibles");
+            
             $this->conn->beginTransaction();
+            error_log("🔄 Transacción iniciada");
             
             // Guardar análisis
             $query = "INSERT INTO historial_analisis 
-                      (id_usuario, tipo_piel, tono_piel, imperfecciones, manchas, acne, imagen_base64)
-                      VALUES 
-                      (:user_id, :tipo_piel, :tono_piel, :imperfecciones, :manchas, :acne, :imagen)";
+                    (id_usuario, tipo_piel, tono_piel, imperfecciones, manchas, acne, imagen_base64)
+                    VALUES 
+                    (:user_id, :tipo_piel, :tono_piel, :imperfecciones, :manchas, :acne, :imagen)";
+            
+            error_log("📝 Query preparada");
             
             $stmt = $this->conn->prepare($query);
+            
+            // Preparar valores
+            $tipoPiel = $data->TipoPiel ?? 'No especificado';
+            $tonoPiel = $data->TonoPiel ?? 'No especificado';
+            $imperfecciones = $data->Imperfecciones ?? 'No especificado';
+            $manchas = $data->Manchas ?? 'No especificado';
+            $acne = $data->Acne ?? 'No especificado';
+            $imagen = $data->ImagenBase64 ?? null;
+            
+            error_log("📋 Valores a insertar:");
+            error_log("   - user_id: $userId");
+            error_log("   - tipo_piel: $tipoPiel");
+            error_log("   - tono_piel: $tonoPiel");
+            error_log("   - imagen_base64 size: " . (strlen($imagen ?? '') / 1024) . " KB");
+            
             $stmt->bindParam(':user_id', $userId);
-            $stmt->bindParam(':tipo_piel', $data->tipo_piel);
-            $stmt->bindParam(':tono_piel', $data->tono_piel ?? 'No especificado');
-            $stmt->bindParam(':imperfecciones', $data->imperfecciones ?? 'No especificado');
-            $stmt->bindParam(':manchas', $data->manchas ?? 'No especificado');
-            $stmt->bindParam(':acne', $data->acne ?? 'No especificado');
-            $stmt->bindParam(':imagen', $data->imagen_base64);
+            $stmt->bindParam(':tipo_piel', $tipoPiel);
+            $stmt->bindParam(':tono_piel', $tonoPiel);
+            $stmt->bindParam(':imperfecciones', $imperfecciones);
+            $stmt->bindParam(':manchas', $manchas);
+            $stmt->bindParam(':acne', $acne);
+            $stmt->bindParam(':imagen', $imagen);
+            
+            error_log("🔄 Ejecutando INSERT...");
             
             if (!$stmt->execute()) {
+                error_log("❌ Error en execute(): " . implode(", ", $stmt->errorInfo()));
                 $this->conn->rollBack();
                 Response::serverError('Error guardando análisis');
+                return;
             }
             
             $analisisId = $this->conn->lastInsertId();
+            error_log("✅ Análisis insertado con ID: $analisisId");
             
             // Guardar productos recomendados si existen
             if (!empty($data->productos_recomendados)) {
+                error_log("📦 Guardando productos recomendados...");
                 $this->guardarProductosRecomendados($analisisId, $data->productos_recomendados);
             }
             
             // Descontar crédito
+            error_log("💰 Descontando crédito...");
             $this->descontarCredito($userId);
             
             $this->conn->commit();
+            error_log("✅ Transacción confirmada");
             
-            Response::success('Análisis guardado exitosamente', [
-                'id_historial' => $analisisId,
-                'fecha_analisis' => date('Y-m-d H:i:s')
-            ], 201);
+            // ✅ PREPARAR RESPUESTA CON TIPOS CORRECTOS
+            $response = [
+                'idHistorial' => (int)$analisisId,  // ← Convertido a INT
+                'UsuarioId' => (int)$userId,        // ← Convertido a INT
+                'TipoPiel' => $tipoPiel,
+                'TonoPiel' => $tonoPiel,
+                'Imperfecciones' => $imperfecciones,
+                'Manchas' => $manchas,
+                'Acne' => $acne,
+                'FechaAnalisis' => date('c') // ← Corregido para que lo acepte C# del lado del cliente
+            ];
+
+            error_log("✅ Enviando respuesta exitosa");
+            error_log("📦 Response: " . json_encode($response));
+            error_log("===========================================");
+
+            Response::success('Análisis guardado exitosamente', $response, 201);
             
         } catch (Exception $e) {
-            $this->conn->rollBack();
-            error_log("Error guardando análisis: " . $e->getMessage());
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+                error_log("🔄 Transacción revertida");
+            }
+            error_log("❌ EXCEPCIÓN en guardar(): " . $e->getMessage());
+            error_log("❌ Stack trace: " . $e->getTraceAsString());
+            error_log("===========================================");
             Response::serverError('Error guardando análisis');
         }
     }
@@ -84,16 +217,30 @@ class AnalysisController {
         
         try {
             $query = "SELECT id_historial, tipo_piel, tono_piel, imperfecciones, manchas, acne, 
-                             fecha_analisis, imagen_base64
-                      FROM historial_analisis 
-                      WHERE id_usuario = :user_id 
-                      ORDER BY fecha_analisis DESC";
+                            fecha_analisis, imagen_base64
+                    FROM historial_analisis 
+                    WHERE id_usuario = :user_id 
+                    ORDER BY fecha_analisis DESC";
             
             $stmt = $this->conn->prepare($query);
             $stmt->bindParam(':user_id', $userId);
             $stmt->execute();
             
-            $historial = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $historial = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                // ✅ CONVERTIR TIPOS CORRECTAMENTE
+                $historial[] = [
+                    'idHistorial' => (int)$row['id_historial'],
+                    'UsuarioId' => (int)$userId,
+                    'TipoPiel' => $row['tipo_piel'],
+                    'TonoPiel' => $row['tono_piel'],
+                    'Imperfecciones' => $row['imperfecciones'],
+                    'Manchas' => $row['manchas'],
+                    'Acne' => $row['acne'],
+                    'FechaAnalisis' => date('c', strtotime($row['fecha_analisis'])),
+                    'ImagenBase64' => $row['imagen_base64']
+                ];
+            }
             
             Response::success('Historial obtenido', $historial);
             
@@ -110,7 +257,7 @@ class AnalysisController {
         
         try {
             $query = "SELECT * FROM historial_analisis 
-                      WHERE id_historial = :id AND id_usuario = :user_id";
+                    WHERE id_historial = :id AND id_usuario = :user_id";
             
             $stmt = $this->conn->prepare($query);
             $stmt->bindParam(':id', $analysisId);
@@ -120,7 +267,20 @@ class AnalysisController {
             $analisis = $stmt->fetch(PDO::FETCH_ASSOC);
             
             if ($analisis) {
-                Response::success('Análisis encontrado', $analisis);
+                // ✅ CONVERTIR TIPOS CORRECTAMENTE
+                $response = [
+                    'idHistorial' => (int)$analisis['id_historial'],
+                    'UsuarioId' => (int)$analisis['id_usuario'],
+                    'TipoPiel' => $analisis['tipo_piel'],
+                    'TonoPiel' => $analisis['tono_piel'],
+                    'Imperfecciones' => $analisis['imperfecciones'],
+                    'Manchas' => $analisis['manchas'],
+                    'Acne' => $analisis['acne'],
+                    'FechaAnalisis' => date('c', strtotime($analisis['fecha_analisis'])),
+                    'ImagenBase64' => $analisis['imagen_base64']
+                ];
+                
+                Response::success('Análisis encontrado', $response);
             } else {
                 Response::notFound('Análisis no encontrado');
             }

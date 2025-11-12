@@ -60,8 +60,8 @@ class Email {
      * Enviar email de verificación
      */
     public function enviarVerificacion($toEmail, $toName, $token) {
-        $appUrl = $_ENV['APP_URL'] ?? 'https://tudominio.com';
-        $verificationUrl = $appUrl . "/appDermascan/auth/verify-email?token=" . $token;
+        $appUrl = $_ENV['APP_URL'] ?? 'https://app-dermascan.v2technoconsulting.com/';
+        $verificationUrl = $appUrl . "auth/verify-email?token=" . $token;
         
         $subject = "Verifica tu cuenta - " . ($_ENV['APP_NAME'] ?? 'Skin Analyzer');
         
@@ -74,8 +74,8 @@ class Email {
      * Enviar email de recuperación de contraseña
      */
     public function enviarRecuperacionPassword($toEmail, $toName, $token) {
-        $appUrl = $_ENV['APP_URL'] ?? 'https://tudominio.com';
-        $resetUrl = $appUrl . "/appDermascan/auth/reset-password?token=" . $token;
+        $appUrl = $_ENV['APP_URL'] ?? 'https://app-dermascan.v2technoconsulting.com/';
+        $resetUrl = $appUrl . "auth/reset-password?token=" . $token;
         
         $subject = "Recuperación de contraseña - " . ($_ENV['APP_NAME'] ?? 'Skin Analyzer');
         
