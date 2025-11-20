@@ -282,8 +282,8 @@ try {
                 Response::error('Método no permitido', null, 405);
             }
             break;
-        
-        // ========== CRÉDITOS ==========
+
+        // ========== CRÉDITOS Y PAGOS ==========
         case 'creditos':
             $controller = new CreditController();
             switch ($method) {
@@ -297,7 +297,6 @@ try {
                     Response::error('Método no permitido', null, 405);
             }
             break;
-            
         case 'creditos/historial':
             $controller = new CreditController();
             if ($method === 'GET') {
@@ -306,7 +305,6 @@ try {
                 Response::error('Método no permitido', null, 405);
             }
             break;
-            
         case 'creditos/planes':
             $controller = new CreditController();
             if ($method === 'GET') {
@@ -315,7 +313,16 @@ try {
                 Response::error('Método no permitido', null, 405);
             }
             break;
-            
+        case 'creditos/historial-transacciones':
+            $controller = new CreditController();
+            if ($method === 'GET') {
+                $controller->obtenerHistorialTransacciones();
+            } else {
+                Response::error('Método no permitido', null, 405);
+            }
+            break;
+
+        // Ruta legacy (deprecada)
         case 'creditos/cambiar-plan':
             $controller = new CreditController();
             if ($method === 'POST') {
@@ -324,7 +331,33 @@ try {
                 Response::error('Método no permitido', null, 405);
             }
             break;
-        
+
+        case 'creditos/crear-checkout':
+            (new CreditController())->crearCheckoutSession();
+            break;
+
+        case 'creditos/stripe-webhook':
+            (new CreditController())->stripeWebhook();
+            break;
+
+        case 'webhook/stripe':
+            $controller = new CreditController();
+            if ($method === 'POST') {
+                $controller->stripeWebhook();
+            } else {
+                http_response_code(405);
+                echo "Método no permitido";
+            }
+            break;
+
+        case 'pago-exitoso':
+            header("Location: /pago-exitoso.html");
+            exit();
+
+        case 'pago-cancelado':
+            header("Location: /pago-cancelado.html");
+            exit();
+
         // ========== RUTA RAÍZ (INFO DE LA API) ==========
         case '':
         case 'index.php':

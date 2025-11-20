@@ -15,66 +15,6 @@ class AnalysisController {
     /**
      * Guardar nuevo análisis
      */
-    // public function guardar() {
-    //     $userId = Auth::getUserId();
-    //     $data = json_decode(file_get_contents("php://input"));
-        
-    //     // Validar datos mínimos
-    //     if (empty($data->tipo_piel)) {
-    //         Response::error('Tipo de piel es requerido');
-    //     }
-        
-    //     try {
-    //         // Verificar créditos disponibles
-    //         if (!$this->verificarCreditos($userId)) {
-    //             Response::error('No tienes créditos disponibles', null, 402);
-    //         }
-            
-    //         $this->conn->beginTransaction();
-            
-    //         // Guardar análisis
-    //         $query = "INSERT INTO historial_analisis 
-    //                   (id_usuario, tipo_piel, tono_piel, imperfecciones, manchas, acne, imagen_base64)
-    //                   VALUES 
-    //                   (:user_id, :tipo_piel, :tono_piel, :imperfecciones, :manchas, :acne, :imagen)";
-            
-    //         $stmt = $this->conn->prepare($query);
-    //         $stmt->bindParam(':user_id', $userId);
-    //         $stmt->bindParam(':tipo_piel', $data->tipo_piel);
-    //         $stmt->bindParam(':tono_piel', $data->tono_piel ?? 'No especificado');
-    //         $stmt->bindParam(':imperfecciones', $data->imperfecciones ?? 'No especificado');
-    //         $stmt->bindParam(':manchas', $data->manchas ?? 'No especificado');
-    //         $stmt->bindParam(':acne', $data->acne ?? 'No especificado');
-    //         $stmt->bindParam(':imagen', $data->imagen_base64);
-            
-    //         if (!$stmt->execute()) {
-    //             $this->conn->rollBack();
-    //             Response::serverError('Error guardando análisis');
-    //         }
-            
-    //         $analisisId = $this->conn->lastInsertId();
-            
-    //         // Guardar productos recomendados si existen
-    //         if (!empty($data->productos_recomendados)) {
-    //             $this->guardarProductosRecomendados($analisisId, $data->productos_recomendados);
-    //         }
-            
-    //         // Descontar crédito
-    //         $this->descontarCredito($userId);
-            
-    //         $this->conn->commit();
-            
-    //         Response::success('Análisis guardado exitosamente', [
-    //             'id_historial' => $analisisId,
-    //             'fecha_analisis' => date('Y-m-d H:i:s')
-    //         ], 201);
-            
-    //     } catch (Exception $e) {
-    //         $this->conn->rollBack();
-    //         error_log("Error guardando análisis: " . $e->getMessage());
-    //         Response::serverError('Error guardando análisis');
-    //     }
-    // }
     public function guardar() {
         error_log("===========================================");
         error_log("🔄 INICIO DE guardar()");
