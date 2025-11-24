@@ -387,6 +387,26 @@ try {
             header("Location: /pago-cancelado.html");
             exit();
 
+        // ========== SOPORTE TÉCNICO ==========
+        case 'soporte/enviar':
+            if ($method === 'POST') {
+                $controller = new SoporteController();
+                $controller->enviar();
+            } else {
+                Response::error('Método no permitido', null, 405);
+            }
+            break;
+
+        // ============ SUGERENCIAS ============
+        case 'sugerencias/enviar':
+            if ($method === 'POST') {
+                $controller = new SuggestionsController();
+                $controller->enviar();
+            } else {
+                Response::error('Método no permitido', null, 405);
+            }
+            break;
+
         // ========== RUTA RAÍZ (INFO DE LA API) ==========
         case '':
         case 'index.php':
