@@ -175,6 +175,19 @@ class AuthController {
             Response::error('Token inválido o expirado');
         }
     }
+
+    public function validarTokenInterno($token) {
+        $query = "UPDATE users 
+                SET email_verificado = TRUE, token_verificacion = NULL 
+                WHERE token_verificacion = :token";
+
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(':token', $token);
+        $stmt->execute();
+
+        return $stmt->rowCount() > 0;
+    }
+
     
     /**
      * Métodos auxiliares privados

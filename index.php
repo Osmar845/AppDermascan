@@ -120,6 +120,15 @@ try {
                 Response::error('Método no permitido', null, 405);
             }
             break;
+
+        case 'auth/verificar':
+            if ($method === 'GET') {
+                include __DIR__ . '/views/verificar_email.php';
+            } else {
+                Response::error('Método no permitido', null, 405);
+            }
+            break;
+
         
         // ========== PRODUCTOS ==========
         case 'productos':
@@ -151,6 +160,16 @@ try {
                     break;
                 default:
                     Response::error('Método no permitido', null, 405);
+            }
+            break;
+
+        // ========== PRODUCTOS EXTERNOS ==========
+        case 'productos-externos':
+            $controller = new AnalysisController();
+            if ($method === 'GET') {
+                $controller->listarProductosExternos();
+            } else {
+                Response::error('Método no permitido', null, 405);
             }
             break;
         
@@ -278,6 +297,16 @@ try {
             $controller = new AnalysisController();
             if ($method === 'GET') {
                 $controller->obtenerProductosRecomendados($analysisId);
+            } else {
+                Response::error('Método no permitido', null, 405);
+            }
+            break;
+
+        case (preg_match('/^analisis\/(\d+)\/productos-externos$/', $path, $matches) ? true : false):
+            $analysisId = $matches[1];
+            $controller = new AnalysisController();
+            if ($method === 'GET') {
+                $controller->obtenerProductosExternosRecomendados($analysisId);
             } else {
                 Response::error('Método no permitido', null, 405);
             }

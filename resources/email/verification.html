@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+</head>
+<body style="font-family: Arial, sans-serif; background:#f4f4f4; margin:0; padding:0;">
+    <div style="max-width:600px;margin:25px auto;background:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+
+        <div style="background:#40E0D0;background:linear-gradient(135deg,#B5D2C0,#40E0D0);padding:35px;text-align:center;color:white;">
+            <h1 style="margin:0;font-size:26px;">✨ ¡Bienvenido a Skin Analyzer!</h1>
+        </div>
+
+        <div style="padding:30px;">
+            <p style="font-size:15px;color:#444;">Hola <strong>{{name}}</strong>,</p>
+
+            <p style="font-size:15px;color:#555;">Gracias por unirte a Skin Analyzer ❤️</p>
+
+            <p style="font-size:15px;color:#555;">
+                Para activar tu cuenta, haz clic en el siguiente botón:
+            </p>
+
+            <div style="text-align:center;margin:30px 0;">
+                <a href="{{verification_url}}" 
+                   style="background:#CAA847;color:white;padding:14px 34px;
+                          text-decoration:none;border-radius:8px;font-weight:bold;
+                          display:inline-block;">
+                    Verificar mi cuenta
+                </a>
+            </div>
+
+            <p style="font-size:12px;color:#888;margin-top:25px;">
+                Si el botón no funciona, copia y pega este enlace:
+            </p>
+
+            <div style="background:#f8f9fa;padding:15px;border-left:4px solid #CAA847;
+                        font-size:12px;color:#666;word-break:break-all;border-radius:5px;">
+                {{verification_url}}
+            </div>
+
+            <p style="font-size:13px;color:#999;margin-top:30px;">⏰ Este enlace expira en 24 horas.</p>
+        </div>
+
+        <div style="background:#f7f7f7;padding:20px;text-align:center;font-size:12px;color:#999;">
+            © 2025 Skin Analyzer – Correo automático, no responder.
+        </div>
+
+    </div>
+</body>
+</html>

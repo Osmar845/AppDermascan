@@ -16,7 +16,7 @@ class Email {
         $this->mailer = new PHPMailer(true);
         
         $this->fromEmail = $_ENV['MAIL_FROM_ADDRESS'] ?? 'noreply@tudominio.com';
-        $this->fromName = $_ENV['MAIL_FROM_NAME'] ?? 'Skin Analyzer App';
+        $this->fromName = $_ENV['MAIL_FROM_NAME'] ?? 'DERMASCAN App';
         
         try {
             // Configuración del servidor SMTP
@@ -61,9 +61,9 @@ class Email {
      */
     public function enviarVerificacion($toEmail, $toName, $token) {
         $appUrl = $_ENV['APP_URL'] ?? 'https://app-dermascan.v2technoconsulting.com/';
-        $verificationUrl = $appUrl . "auth/verify-email?token=" . $token;
+        $verificationUrl = $appUrl . "auth/verificar?token=" . $token;
         
-        $subject = "Verifica tu cuenta - " . ($_ENV['APP_NAME'] ?? 'Skin Analyzer');
+        $subject = "Verifica tu cuenta - " . ($_ENV['APP_NAME'] ?? 'DERMASCAN');
         
         $htmlMessage = $this->getVerificationTemplate($toName, $verificationUrl);
         
@@ -77,7 +77,7 @@ class Email {
         $appUrl = $_ENV['APP_URL'] ?? 'https://app-dermascan.v2technoconsulting.com/';
         $resetUrl = $appUrl . "auth/reset-password?token=" . $token;
         
-        $subject = "Recuperación de contraseña - " . ($_ENV['APP_NAME'] ?? 'Skin Analyzer');
+        $subject = "Recuperación de contraseña - " . ($_ENV['APP_NAME'] ?? 'DERMASCAN');
         
         $htmlMessage = $this->getPasswordResetTemplate($toName, $resetUrl);
         
@@ -88,7 +88,7 @@ class Email {
      * Enviar email de bienvenida después de verificación
      */
     public function enviarBienvenida($toEmail, $toName) {
-        $subject = "¡Bienvenido a " . ($_ENV['APP_NAME'] ?? 'Skin Analyzer') . "!";
+        $subject = "¡Bienvenido a " . ($_ENV['APP_NAME'] ?? 'DERMASCAN') . "!";
         
         $htmlMessage = $this->getWelcomeTemplate($toName);
         
@@ -238,14 +238,14 @@ class Email {
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1>✨ ¡Bienvenido a Skin Analyzer!</h1>
+                    <h1>¡Bienvenido a DERMASCAN!</h1>
                 </div>
                 <div class='content'>
                     <p>Hola <strong>{$name}</strong>,</p>
                     
                     <p>¡Nos encanta tenerte con nosotros! 🎉</p>
                     
-                    <p>Para comenzar a disfrutar de todas las funcionalidades de <span class='highlight'>Skin Analyzer</span>, 
+                    <p>Para comenzar a disfrutar de todas las funcionalidades de <span class='highlight'>DERMASCAN</span>, 
                     necesitamos verificar tu dirección de correo electrónico.</p>
                     
                     <div class='divider'></div>
@@ -268,7 +268,7 @@ class Email {
                     </p>
                 </div>
                 <div class='footer'>
-                    <p>© 2025 <strong>Skin Analyzer</strong>. Todos los derechos reservados.</p>
+                    <p>© 2025 <strong>DERMASCAN</strong>. Todos los derechos reservados.</p>
                     <p>Este es un correo automático, por favor no respondas a este mensaje.</p>
                 </div>
             </div>
@@ -356,7 +356,7 @@ class Email {
                     <p style='color: #999;'>Si no solicitaste este cambio, ignora este correo.</p>
                 </div>
                 <div class='footer'>
-                    <p>© 2025 Skin Analyzer. Todos los derechos reservados.</p>
+                    <p>© 2025 DERMASCAN. Todos los derechos reservados.</p>
                 </div>
             </div>
         </body>
@@ -386,7 +386,7 @@ class Email {
                     <h1>🎉 ¡Tu cuenta está activa!</h1>
                 </div>
                 <p>Hola <strong>{$name}</strong>,</p>
-                <p>Tu cuenta ha sido verificada exitosamente. Ya puedes comenzar a usar Skin Analyzer.</p>
+                <p>Tu cuenta ha sido verificada exitosamente. Ya puedes comenzar a usar DERMASCAN.</p>
             </div>
         </body>
         </html>
