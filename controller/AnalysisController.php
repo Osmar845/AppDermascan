@@ -32,8 +32,7 @@ class AnalysisController {
                     'categoria' => $row['categoria'],
                     'tipo_uso' => $row['tipo_uso'],
                     'ingredientes_clave' => $row['ingredientes_clave'],
-                    'beneficios' => $row['beneficios'],
-                    'precio_aproximado' => (float)$row['precio_aproximado']
+                    'beneficios' => $row['beneficios']
                 ];
             }
             
@@ -180,15 +179,14 @@ class AnalysisController {
                 error_log("   🔍 Procesando producto: " . json_encode($producto));
                 // 1️⃣ INSERTAR O ACTUALIZAR PRODUCTO EN productos_externos
                 $queryProducto = "INSERT INTO productos_externos 
-                                (nombre, marca, categoria, tipo_uso, ingredientes_clave, beneficios, precio_aproximado)
+                                (nombre, marca, categoria, tipo_uso, ingredientes_clave, beneficios)
                                 VALUES 
-                                (:nombre, :marca, :categoria, :tipo_uso, :ingredientes, :beneficios, :precio)
+                                (:nombre, :marca, :categoria, :tipo_uso, :ingredientes, :beneficios)
                                 ON DUPLICATE KEY UPDATE 
                                 categoria = VALUES(categoria),
                                 tipo_uso = VALUES(tipo_uso),
                                 ingredientes_clave = VALUES(ingredientes_clave),
-                                beneficios = VALUES(beneficios),
-                                precio_aproximado = VALUES(precio_aproximado)";
+                                beneficios = VALUES(beneficios)";
                 
                 $stmtProd = $this->conn->prepare($queryProducto);
                 $stmtProd->bindParam(':nombre', $producto->Nombre);
@@ -197,7 +195,6 @@ class AnalysisController {
                 $stmtProd->bindParam(':tipo_uso', $producto->TipoUso);
                 $stmtProd->bindParam(':ingredientes', $producto->IngredientesClave);
                 $stmtProd->bindParam(':beneficios', $producto->Beneficios);
-                $stmtProd->bindParam(':precio', $producto->PrecioAproximado);
                 $stmtProd->execute();
                 
                 // Obtener ID del producto (insertado o existente)
@@ -440,7 +437,6 @@ class AnalysisController {
                     'RazonRecomendacion' => $row['razon_recomendacion'],
                     'IngredientesClave' => $row['ingredientes_clave'],
                     'Beneficios' => $row['beneficios'],
-                    'PrecioAproximado' => (float)$row['precio_aproximado'],
                     'Orden' => (int)$row['orden']
                 ];
             }
@@ -495,7 +491,6 @@ class AnalysisController {
                     'RazonRecomendacion' => $row['razon_recomendacion'],
                     'IngredientesClave' => $row['ingredientes_clave'],
                     'Beneficios' => $row['beneficios'],
-                    'PrecioAproximado' => (float)$row['precio_aproximado'],
                     'Orden' => (int)$row['orden']
                 ];
             }
@@ -568,7 +563,6 @@ class AnalysisController {
                     'FechaAlta' => isset($row['fecha_alta']) ? date('c', strtotime($row['fecha_alta'])) : null,
                     'ImagenUrl' => $row['imagen_url'] ?? null,
                     'CodigoBarras' => $row['codigo_barras'] ?? '',
-                    'Precio' => isset($row['precio']) ? (float)$row['precio'] : 0,
                     'PaisOrigen' => $row['pais_origen'] ?? '',
                     'FechaCaducidad' => isset($row['fecha_caducidad']) ? date('c', strtotime($row['fecha_caducidad'])) : null,
                     'Compatibilidad' => $row['compatibilidad'] ?? '',

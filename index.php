@@ -59,6 +59,8 @@ require_once __DIR__ . '/controller/ProductController.php';
 require_once __DIR__ . '/controller/CategoryController.php';
 require_once __DIR__ . '/controller/AnalysisController.php';
 require_once __DIR__ . '/controller/CreditController.php';
+require_once __DIR__ . '/controller/SoporteController.php';
+require_once __DIR__ . '/controller/SugerenciasController.php';
 require_once __DIR__ . '/utils/Response.php';
 
 // ============================================
@@ -400,7 +402,7 @@ try {
         // ============ SUGERENCIAS ============
         case 'sugerencias/enviar':
             if ($method === 'POST') {
-                $controller = new SuggestionsController();
+                $controller = new SugerenciasController();
                 $controller->enviar();
             } else {
                 Response::error('Método no permitido', null, 405);
