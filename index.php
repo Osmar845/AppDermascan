@@ -352,6 +352,34 @@ try {
                 Response::error('Método no permitido', null, 405);
             }
             break;
+        
+        // Creditos unificados
+        case 'creditos/verificar':
+            $controller = new CreditController();
+            if ($method === 'POST') {
+                $controller->verificarCreditos();
+            } else {
+                Response::error('Método no permitido', null, 405);
+            }
+            break;
+
+        case 'creditos/consumir':
+            $controller = new CreditController();
+            if ($method === 'POST') {
+                $controller->consumirCreditos();
+            } else {
+                Response::error('Método no permitido', null, 405);
+            }
+            break;
+
+        case 'creditos/costos-servicios':
+            $controller = new CreditController();
+            if ($method === 'GET') {
+                $controller->obtenerCostosServicios();
+            } else {
+                Response::error('Método no permitido', null, 405);
+            }
+            break; 
 
         // Ruta legacy (deprecada)
         case 'creditos/cambiar-plan':

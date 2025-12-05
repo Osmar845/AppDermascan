@@ -233,7 +233,7 @@ class AuthController {
         $stmt->execute();
         
         $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $result ? $result['creditos_restantes'] : 0;
+        return $result ? (float)$result['creditos_restantes'] : 0.0;
     }
 }
 ?>

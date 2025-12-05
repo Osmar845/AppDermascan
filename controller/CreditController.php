@@ -1,5 +1,5 @@
 <?php
-// controllers/CreditController.php
+// controller/CreditController.php
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../model/Subscription.php';
@@ -30,7 +30,7 @@ class CreditController {
             
             if ($suscripcionActiva) {
                 $data = [
-                    'creditos_disponibles' => (int)$suscripcionActiva['creditos_restantes'],
+                    'creditos_disponibles' => (float)$suscripcionActiva['creditos_restantes'],
                     'plan_actual' => $suscripcionActiva['plan_nombre'],
                     'fecha_vencimiento' => $suscripcionActiva['fecha_fin'],
                     'es_ilimitado' => $suscripcionActiva['creditos_restantes'] == -1
@@ -44,6 +44,163 @@ class CreditController {
         } catch (Exception $e) {
             error_log("Error obteniendo créditos: " . $e->getMessage());
             Response::serverError('Error obteniendo créditos');
+        }
+    }
+
+    /**
+     * Verificar si tiene créditos suficientes para un servicio
+     */
+    public function verificarCreditos() {
+        $userId = Auth::getUserId();
+        
+        try {
+            $data = json_decode(file_get_contents("php://input"), true);
+            $tipoServicio = $data['tipo_servicio'] ?? 'analisis_facial';
+            
+            // Obtener costo del servicio
+            $queryCosto = "SELECT costo_creditos 
+                          FROM costos_servicios 
+                          WHERE tipo_servicio = :tipo AND activo = TRUE";
+            
+            $stmtCosto = $this->conn->prepare($queryCosto);
+            $stmtCosto->bindParam(':tipo', $tipoServicio);
+            $stmtCosto->execute();
+            $costo = $stmtCosto->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$costo) {
+                Response::error("Servicio no encontrado");
+                return;
+            }
+            
+            // Obtener créditos disponibles
+            $subscription = new Subscription($this->conn);
+            $subscription->id_usuario = $userId;
+            $suscripcion = $subscription->getActive();
+            
+            if (!$suscripcion) {
+                Response::error("No tienes una suscripción activa", null, 403);
+                return;
+            }
+            
+            $creditosDisponibles = (float)$suscripcion['creditos_restantes'];
+            $creditosRequeridos = (float)$costo['costo_creditos'];
+            
+            $tieneSuficientes = $creditosDisponibles >= $creditosRequeridos;
+            
+            Response::success("Verificación completada", [
+                'tiene_suficientes' => $tieneSuficientes,
+                'creditos_disponibles' => $creditosDisponibles,
+                'creditos_requeridos' => $creditosRequeridos,
+                'tipo_servicio' => $tipoServicio
+            ]);
+            
+        } catch (Exception $e) {
+            error_log("❌ Error verificando créditos: " . $e->getMessage());
+            Response::serverError("Error al verificar créditos");
+        }
+    }
+
+    /**
+     * Consumir créditos por servicio específico
+     */
+    public function consumirCreditos() {
+        $userId = Auth::getUserId();
+        
+        try {
+            $data = json_decode(file_get_contents("php://input"), true);
+            $tipoServicio = $data['tipo_servicio'] ?? 'analisis_facial';
+            $descripcion = $data['descripcion'] ?? '';
+            
+            // Obtener costo del servicio
+            $queryCosto = "SELECT costo_creditos, descripcion 
+                          FROM costos_servicios 
+                          WHERE tipo_servicio = :tipo AND activo = TRUE";
+            
+            $stmtCosto = $this->conn->prepare($queryCosto);
+            $stmtCosto->bindParam(':tipo', $tipoServicio);
+            $stmtCosto->execute();
+            $costo = $stmtCosto->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$costo) {
+                Response::error("Servicio no encontrado");
+                return;
+            }
+            
+            $creditosAConsumir = (float)$costo['costo_creditos'];
+            
+            // Obtener suscripción activa
+            $subscription = new Subscription($this->conn);
+            $subscription->id_usuario = $userId;
+            $suscripcion = $subscription->getActive();
+            
+            if (!$suscripcion) {
+                Response::error("No tienes una suscripción activa", null, 403);
+                return;
+            }
+            
+            $creditosActuales = (float)$suscripcion['creditos_restantes'];
+            
+            // Verificar créditos suficientes
+            if ($creditosActuales < $creditosAConsumir) {
+                Response::error("Créditos insuficientes", [
+                    'creditos_disponibles' => $creditosActuales,
+                    'creditos_requeridos' => $creditosAConsumir
+                ], 403);
+                return;
+            }
+            
+            // Descontar créditos
+            $nuevosCreditos = $creditosActuales - $creditosAConsumir;
+            
+            $queryUpdate = "UPDATE suscripciones 
+                           SET creditos_restantes = :nuevos 
+                           WHERE id_suscripcion = :id";
+            
+            $stmtUpdate = $this->conn->prepare($queryUpdate);
+            $stmtUpdate->bindParam(':nuevos', $nuevosCreditos);
+            $stmtUpdate->bindParam(':id', $suscripcion['id_suscripcion']);
+            $stmtUpdate->execute();
+            
+            // Registrar en log de créditos
+            $this->registrarLogCredito(
+                $userId, 
+                'uso', 
+                -$creditosAConsumir,
+                $descripcion ?: $costo['descripcion'],
+                $tipoServicio
+            );
+            
+            Response::success("Créditos consumidos exitosamente", [
+                'creditos_consumidos' => $creditosAConsumir,
+                'creditos_restantes' => $nuevosCreditos,
+                'tipo_servicio' => $tipoServicio
+            ]);
+            
+        } catch (Exception $e) {
+            error_log("❌ Error consumiendo créditos: " . $e->getMessage());
+            Response::serverError("Error al consumir créditos");
+        }
+    }
+
+    /**
+     * Obtener costos de todos los servicios
+     */
+    public function obtenerCostosServicios() {
+        try {
+            $query = "SELECT tipo_servicio, costo_creditos, descripcion 
+                     FROM costos_servicios 
+                     WHERE activo = TRUE
+                     ORDER BY costo_creditos ASC";
+            
+            $stmt = $this->conn->prepare($query);
+            $stmt->execute();
+            $costos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+            Response::success("Costos obtenidos", $costos);
+            
+        } catch (Exception $e) {
+            error_log("❌ Error obteniendo costos: " . $e->getMessage());
+            Response::serverError("Error al obtener costos");
         }
     }
    
@@ -128,23 +285,18 @@ class CreditController {
      */
     public function crearCheckoutSession() {
         try {
-            // ✅ 1. AUTENTICAR USUARIO
             $userId = Auth::getUserId();
-            
-            // ✅ 2. OBTENER DATOS DEL REQUEST
             $data = json_decode(file_get_contents("php://input"));
             
-            error_log("🔄 Creando checkout para usuario: $userId");
+            error_log("📄 Creando checkout para usuario: $userId");
             error_log("📦 Data recibida: " . json_encode($data));
 
-            // ✅ 3. VALIDAR ID DEL PLAN
             if (empty($data->id_plan)) {
                 error_log("❌ ID del plan no proporcionado");
                 Response::error("El ID del plan es requerido");
                 return;
             }
 
-            // ✅ 4. OBTENER INFORMACIÓN DEL PLAN
             $query = "SELECT * FROM planes WHERE id_plan = :id AND activo = TRUE";
             $stmt = $this->conn->prepare($query);
             $stmt->bindParam(':id', $data->id_plan);
@@ -159,28 +311,23 @@ class CreditController {
 
             error_log("✅ Plan encontrado: " . $plan['nombre']);
 
-            // ✅ 5. VERIFICAR CONFIGURACIÓN DE STRIPE
             if (empty($_ENV["STRIPE_SECRET_KEY"])) {
                 error_log("❌ STRIPE_SECRET_KEY no configurada");
                 Response::serverError("Stripe no está configurado correctamente");
                 return;
             }
 
-            // ✅ 6. CONFIGURAR STRIPE
             \Stripe\Stripe::setApiKey($_ENV["STRIPE_SECRET_KEY"]);
             error_log("✅ Stripe API Key configurada");
 
-            // ✅ 7. OBTENER URL BASE PARA SUCCESS/CANCEL
             $baseUrl = $_ENV["FRONTEND_RETURN_URL"] ?? "https://app-dermascan.v2technoconsulting.com/";
             
-            // Asegurarse de que termine con /
             if (substr($baseUrl, -1) !== '/') {
                 $baseUrl .= '/';
             }
 
             error_log("🌐 Base URL: $baseUrl");
 
-            // ✅ 8. CREAR SESIÓN DE CHECKOUT
             $session = \Stripe\Checkout\Session::create([
                 "payment_method_types" => ["card"],
                 "mode" => "payment",
@@ -191,7 +338,7 @@ class CreditController {
                             "name" => "Plan " . $plan["nombre"] . " - Dermascan",
                             "description" => $plan["descripcion"],
                         ],
-                        "unit_amount" => intval($plan["precio"] * 100), // Convertir a centavos
+                        "unit_amount" => intval($plan["precio"] * 100),
                     ],
                     "quantity" => 1,
                 ]],
@@ -207,7 +354,6 @@ class CreditController {
             error_log("✅ Sesión de Stripe creada: " . $session->id);
             error_log("🔗 URL de checkout: " . $session->url);
 
-            // ✅ 9. REGISTRAR TRANSACCIÓN PENDIENTE
             $insertQuery = "INSERT INTO transacciones 
                            (id_usuario, id_plan, payment_intent_id, monto, moneda, estado, metadata)
                            VALUES (:u, :p, :pi, :m, 'MXN', 'pendiente', :meta)";
@@ -216,7 +362,6 @@ class CreditController {
             $stmt2->bindParam(':u', $userId);
             $stmt2->bindParam(':p', $plan["id_plan"]);
             
-            // El payment_intent puede ser null al crear la sesión
             $paymentIntentId = $session->payment_intent ?? $session->id;
             $stmt2->bindParam(':pi', $paymentIntentId);
             $stmt2->bindParam(':m', $plan["precio"]);
@@ -233,14 +378,12 @@ class CreditController {
                 error_log("✅ Transacción registrada");
             }
 
-            // ✅ 10. RESPONDER CON LA URL DE CHECKOUT
             Response::success("Checkout creado exitosamente", [
                 "url" => $session->url,
                 "session_id" => $session->id
             ]);
             
         } catch (\Stripe\Exception\ApiErrorException $e) {
-            // Error específico de Stripe
             error_log("❌ Error de Stripe API: " . $e->getMessage());
             error_log("❌ Código de error: " . $e->getError()->code);
             error_log("❌ Tipo de error: " . $e->getError()->type);
@@ -248,7 +391,6 @@ class CreditController {
             Response::error("Error al procesar el pago: " . $e->getMessage());
             
         } catch (Exception $e) {
-            // Error general
             error_log("❌ Error creando checkout: " . $e->getMessage());
             error_log("❌ Stack trace: " . $e->getTraceAsString());
             
@@ -260,7 +402,7 @@ class CreditController {
      * 🔥 WEBHOOK DE STRIPE
      */
     public function stripeWebhook() {
-        error_log("🔔 Webhook recibido de Stripe");
+        error_log("📨 Webhook recibido de Stripe");
         
         $endpointSecret = $_ENV["STRIPE_WEBHOOK_SECRET"] ?? '';
 
@@ -274,7 +416,6 @@ class CreditController {
         $sigHeader = $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '';
 
         try {
-            // ✅ VERIFICAR FIRMA DEL WEBHOOK
             $event = \Stripe\Webhook::constructEvent(
                 $payload, 
                 $sigHeader, 
@@ -293,7 +434,6 @@ class CreditController {
             exit();
         }
 
-        // ✅ PROCESAR EVENTO
         switch ($event->type) {
             case "checkout.session.completed":
                 $session = $event->data->object;
@@ -309,7 +449,6 @@ class CreditController {
 
                 error_log("🎉 Pago completado - Usuario: $userId, Plan: $planId");
 
-                // ✅ OBTENER PLAN
                 $stmt = $this->conn->prepare("SELECT * FROM planes WHERE id_plan = :p");
                 $stmt->bindParam(':p', $planId);
                 $stmt->execute();
@@ -320,7 +459,6 @@ class CreditController {
                     break;
                 }
 
-                // ✅ 1. ACTUALIZAR TRANSACCIÓN A COMPLETADA
                 $upd = $this->conn->prepare("
                     UPDATE transacciones 
                     SET estado = 'completada', fecha_completado = NOW()
@@ -333,7 +471,6 @@ class CreditController {
 
                 error_log("✅ Transacción actualizada a completada");
 
-                // ✅ 2. DESACTIVAR SUSCRIPCIÓN ACTIVA
                 $off = $this->conn->prepare("
                     UPDATE suscripciones 
                     SET activa = 0 
@@ -344,7 +481,6 @@ class CreditController {
 
                 error_log("✅ Suscripción anterior desactivada");
 
-                // ✅ 3. CREAR NUEVA SUSCRIPCIÓN
                 $inicio = date('Y-m-d H:i:s');
                 $fin = date('Y-m-d H:i:s', strtotime("+" . $plan["duracion_dias"] . " days"));
 
@@ -365,14 +501,12 @@ class CreditController {
                 break;
 
             case "payment_intent.payment_failed":
-                // 💳 PAGO FALLIDO
                 $paymentIntent = $event->data->object;
                 $piId = $paymentIntent->id;
                 
                 error_log("❌ Pago fallido: $piId");
                 error_log("   Razón: " . ($paymentIntent->last_payment_error->message ?? 'Desconocida'));
 
-                // Actualizar transacción como fallida
                 $fail = $this->conn->prepare("
                     UPDATE transacciones 
                     SET estado = 'fallida', 
@@ -388,13 +522,11 @@ class CreditController {
                 break;
 
             case "checkout.session.expired":
-                // ⏰ SESIÓN EXPIRADA
                 $session = $event->data->object;
                 $sessionId = $session->id;
                 
                 error_log("⏰ Sesión expirada: $sessionId");
 
-                // Marcar transacción como expirada
                 $exp = $this->conn->prepare("
                     UPDATE transacciones 
                     SET estado = 'expirada'
@@ -408,7 +540,6 @@ class CreditController {
                 break;
 
             case "payment_intent.succeeded":
-                // ✅ Payment Intent exitoso (backup de checkout.session.completed)
                 $paymentIntent = $event->data->object;
                 error_log("✅ Payment Intent exitoso: " . $paymentIntent->id);
                 error_log("   (Ya procesado en checkout.session.completed)");
@@ -467,9 +598,9 @@ class CreditController {
     }
     
     /**
-     * Registrar en log de créditos
+     * ✅ MEJORADO: Registrar en log de créditos con tipo de servicio
      */
-    private function registrarLogCredito($userId, $tipo, $cantidad) {
+    private function registrarLogCredito($userId, $tipo, $cantidad, $descripcion = '', $tipoServicio = '') {
         try {
             $query = "SELECT creditos_restantes FROM suscripciones 
                       WHERE id_usuario = :user_id AND activa = TRUE 
@@ -479,10 +610,8 @@ class CreditController {
             $stmt->execute();
             $result = $stmt->fetch(PDO::FETCH_ASSOC);
             
-            $creditosActuales = $result ? $result['creditos_restantes'] : 0;
-            $creditosAnteriores = $tipo === 'compra' 
-                ? $creditosActuales - $cantidad 
-                : $creditosActuales + $cantidad;
+            $creditosActuales = $result ? (float)$result['creditos_restantes'] : 0;
+            $creditosAnteriores = $creditosActuales - $cantidad;
             
             $logQuery = "INSERT INTO log_creditos 
                          (id_usuario, tipo_operacion, cantidad, creditos_antes, creditos_despues, descripcion)
@@ -496,11 +625,13 @@ class CreditController {
             $logStmt->bindParam(':antes', $creditosAnteriores);
             $logStmt->bindParam(':despues', $creditosActuales);
             
-            $descripcion = $tipo === 'compra' 
-                ? 'Compra de créditos' 
-                : ($tipo === 'uso' ? 'Análisis de piel realizado' : 'Ajuste de créditos');
-            $logStmt->bindParam(':descripcion', $descripcion);
+            if (empty($descripcion)) {
+                $descripcion = $tipo === 'uso' 
+                    ? ($tipoServicio ? "Uso: $tipoServicio" : 'Análisis de piel realizado')
+                    : ($tipo === 'recarga' ? 'Recarga de créditos' : 'Ajuste de créditos');
+            }
             
+            $logStmt->bindParam(':descripcion', $descripcion);
             $logStmt->execute();
             
         } catch (Exception $e) {

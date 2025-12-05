@@ -218,7 +218,7 @@ class UserController {
                 'total_productos' => (int)$productos['total'],
                 'total_analisis' => (int)$analisis['total'],
                 'total_categorias' => (int)$categorias['total'],
-                'creditos_disponibles' => $creditos ? (int)$creditos['creditos_restantes'] : 0
+                'creditos_disponibles' => $creditos ? (float)$creditos['creditos_restantes'] : 0.0
             ];
             
             Response::success('Estadísticas obtenidas', $estadisticas);
