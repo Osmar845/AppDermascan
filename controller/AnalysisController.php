@@ -167,7 +167,7 @@ class AnalysisController {
     }
     
     /**
-     * ✅ MÉTODO: Guardar productos externos
+     * Guardar productos externos
      */
     private function guardarProductosExternos($analisisId, $productos) {
         try {
@@ -586,8 +586,8 @@ class AnalysisController {
     // Métodos auxiliares
     private function verificarCreditos($userId) {
         $query = "SELECT creditos_restantes FROM suscripciones 
-                  WHERE id_usuario = :user_id AND activa = TRUE 
-                  ORDER BY fecha_fin DESC LIMIT 1";
+                WHERE id_usuario = :user_id AND activa = TRUE 
+                ORDER BY fecha_fin DESC LIMIT 1";
         
         $stmt = $this->conn->prepare($query);
         $stmt->bindParam(':user_id', $userId);
@@ -595,8 +595,17 @@ class AnalysisController {
         
         $result = $stmt->fetch(PDO::FETCH_ASSOC);
         
-        if ($result && ($result['creditos_restantes'] > 0 || $result['creditos_restantes'] == -1)) {
-            return true;
+        if ($result) {
+            $creditosDisponibles = (float)$result['creditos_restantes'];
+            
+            // ✅ CAMBIO: Verificar que tenga al menos 1.00 crédito
+            $tieneCreditos = ($creditosDisponibles >= 1.0 || $creditosDisponibles == -1);
+            
+            error_log("💰 Verificación de créditos para análisis:");
+            error_log("   - Disponibles: $creditosDisponibles");
+            error_log("   - Tiene suficientes: " . ($tieneCreditos ? 'SÍ' : 'NO'));
+            
+            return $tieneCreditos;
         }
         
         return false;

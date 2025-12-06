@@ -281,7 +281,7 @@ class CreditController {
     }
     
     /**
-     * 🔥 CREAR CHECKOUT SESSION DE STRIPE
+     *  CREAR CHECKOUT SESSION DE STRIPE
      */
     public function crearCheckoutSession() {
         try {
