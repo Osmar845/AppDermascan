@@ -263,19 +263,23 @@ class CreditController {
     public function obtenerPlanes() {
         try {
             $query = "SELECT id_plan, nombre, descripcion, creditos_mensuales, 
-                             precio, duracion_dias 
-                      FROM planes 
-                      WHERE activo = TRUE 
-                      ORDER BY precio ASC";
+                            precio, duracion_dias 
+                    FROM planes 
+                    WHERE activo = TRUE 
+                    AND precio > 0
+                    ORDER BY precio ASC";
             
             $stmt = $this->conn->prepare($query);
             $stmt->execute();
             
             $planes = $stmt->fetchAll(PDO::FETCH_ASSOC);
             
+            error_log("✅ " . count($planes) . " planes obtenidos (sin gratuito)");
+            
             Response::success('Planes disponibles', $planes);
             
         } catch (Exception $e) {
+            error_log("❌ Error obteniendo planes: " . $e->getMessage());
             Response::serverError('Error obteniendo planes');
         }
     }
@@ -306,6 +310,12 @@ class CreditController {
             if (!$plan) {
                 error_log("❌ Plan no encontrado: " . $data->id_plan);
                 Response::notFound("Plan no encontrado");
+                return;
+            }
+
+            if ($plan['precio'] <= 0) {
+                error_log("⚠️ Intento de comprar plan gratuito - Usuario: $userId, Plan: {$plan['nombre']}");
+                Response::error("El plan gratuito no está disponible para compra", null, 403);
                 return;
             }
 
@@ -399,7 +409,7 @@ class CreditController {
     }
 
     /**
-     * 🔥 WEBHOOK DE STRIPE
+     * EBHOOK DE STRIPE
      */
     public function stripeWebhook() {
         error_log("📨 Webhook recibido de Stripe");
